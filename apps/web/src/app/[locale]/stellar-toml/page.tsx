@@ -1,12 +1,18 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { FileText, Check, AlertCircle, Info, Download, Upload } from 'lucide-react';
@@ -49,31 +55,41 @@ export default function StellarTomlPage() {
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Editor settings
   const [validationLevel, setValidationLevel] = useState<'basic' | 'strict'>('basic');
   const [network, setNetwork] = useState<'testnet' | 'mainnet'>('testnet');
   const [indentStyle, setIndentStyle] = useState<'spaces' | 'tabs'>('spaces');
   const [indentSize, setIndentSize] = useState<number>(2);
 
+  const validationRevision = useRef(0);
+
+  useEffect(() => {
+    validationRevision.current++;
+    setValidationResult(null);
+    setError(null);
+  }, [content, validationLevel, network]);
+
   const handleValidate = async () => {
+    if (loading) return;
+    const revision = validationRevision.current;
     setLoading(true);
     setError(null);
     setValidationResult(null);
 
     try {
-      const result = await apiFetch<any>('/stellar-toml/validate', {
+      const result = await apiFetch<ValidationResult>('/stellar-toml/validate', {
         method: 'POST',
-        body: JSON.stringify({
-          content,
-          level: validationLevel,
-          network
-        })
+        body: JSON.stringify({ content, level: validationLevel, network }),
       });
-      setValidationResult(result);
-    } catch (err: any) {
-      setError(err instanceof Error ? err.message : 'Validation failed');
+      if (revision === validationRevision.current) setValidationResult(result);
+    } catch (err) {
+      if (revision === validationRevision.current) {
+        setError(err instanceof Error ? err.message : 'Validation failed');
+      }
     } finally {
+      // The shared loading flag prevents overlapping actions. Always release it,
+      // even when an edit invalidated the result above.
       setLoading(false);
     }
   };
@@ -91,8 +107,8 @@ export default function StellarTomlPage() {
         body: JSON.stringify({
           content,
           indent: indentStyle,
-          indentSize
-        })
+          indentSize,
+        }),
       });
       receiveOutput(revision, result.formatted, 'formatted text');
     } catch (err: any) {
@@ -145,19 +161,27 @@ export default function StellarTomlPage() {
 
   const getIssueBadgeVariant = (level: string) => {
     switch (level) {
-      case 'error': return 'destructive';
-      case 'warning': return 'default';
-      case 'info': return 'secondary';
-      default: return 'default';
+      case 'error':
+        return 'destructive';
+      case 'warning':
+        return 'default';
+      case 'info':
+        return 'secondary';
+      default:
+        return 'default';
     }
   };
 
   const getIssueIcon = (level: string) => {
     switch (level) {
-      case 'error': return <AlertCircle className="h-4 w-4" />;
-      case 'warning': return <AlertCircle className="h-4 w-4" />;
-      case 'info': return <Info className="h-4 w-4" />;
-      default: return null;
+      case 'error':
+        return <AlertCircle className="h-4 w-4" />;
+      case 'warning':
+        return <AlertCircle className="h-4 w-4" />;
+      case 'info':
+        return <Info className="h-4 w-4" />;
+      default:
+        return null;
     }
   };
 
@@ -240,7 +264,10 @@ export default function StellarTomlPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>Indent Style</Label>
-                  <Select value={indentStyle} onValueChange={(v) => setIndentStyle(v as 'spaces' | 'tabs')}>
+                  <Select
+                    value={indentStyle}
+                    onValueChange={(v) => setIndentStyle(v as 'spaces' | 'tabs')}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -253,7 +280,10 @@ export default function StellarTomlPage() {
 
                 <div className="space-y-2">
                   <Label>Indent Size</Label>
-                  <Select value={String(indentSize)} onValueChange={(v) => setIndentSize(Number(v))}>
+                  <Select
+                    value={String(indentSize)}
+                    onValueChange={(v) => setIndentSize(Number(v))}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -266,7 +296,10 @@ export default function StellarTomlPage() {
 
                 <div className="space-y-2">
                   <Label>Network</Label>
-                  <Select value={network} onValueChange={(v) => setNetwork(v as 'testnet' | 'mainnet')}>
+                  <Select
+                    value={network}
+                    onValueChange={(v) => setNetwork(v as 'testnet' | 'mainnet')}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -311,7 +344,10 @@ export default function StellarTomlPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Validation Level</Label>
-                  <Select value={validationLevel} onValueChange={(v) => setValidationLevel(v as 'basic' | 'strict')}>
+                  <Select
+                    value={validationLevel}
+                    onValueChange={(v) => setValidationLevel(v as 'basic' | 'strict')}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -324,7 +360,10 @@ export default function StellarTomlPage() {
 
                 <div className="space-y-2">
                   <Label>Target Network</Label>
-                  <Select value={network} onValueChange={(v) => setNetwork(v as 'testnet' | 'mainnet')}>
+                  <Select
+                    value={network}
+                    onValueChange={(v) => setNetwork(v as 'testnet' | 'mainnet')}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -355,7 +394,8 @@ export default function StellarTomlPage() {
                       </Badge>
                     )}
                     <span className="text-sm text-muted-foreground">
-                      {validationResult.summary.errors} errors, {validationResult.summary.warnings} warnings, {validationResult.summary.infos} infos
+                      {validationResult.summary.errors} errors, {validationResult.summary.warnings}{' '}
+                      warnings, {validationResult.summary.infos} infos
                     </span>
                   </div>
 
@@ -364,12 +404,18 @@ export default function StellarTomlPage() {
                       <Label>Issues</Label>
                       <div className="space-y-2 max-h-[400px] overflow-y-auto">
                         {validationResult.issues.map((issue, index) => (
-                          <Alert key={index} variant={issue.level === 'error' ? 'destructive' : 'default'}>
+                          <Alert
+                            key={index}
+                            variant={issue.level === 'error' ? 'destructive' : 'default'}
+                          >
                             <div className="flex items-start gap-2">
                               {getIssueIcon(issue.level)}
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
-                                  <Badge variant={getIssueBadgeVariant(issue.level)} className="text-xs">
+                                  <Badge
+                                    variant={getIssueBadgeVariant(issue.level)}
+                                    className="text-xs"
+                                  >
                                     {issue.level}
                                   </Badge>
                                   {issue.field && (
@@ -402,39 +448,43 @@ export default function StellarTomlPage() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Card className="cursor-pointer hover:border-primary" onClick={() => handleLoadTemplate('minimal')}>
+                <Card
+                  className="cursor-pointer hover:border-primary"
+                  onClick={() => handleLoadTemplate('minimal')}
+                >
                   <CardHeader>
                     <CardTitle className="text-lg">Minimal</CardTitle>
-                    <CardDescription>
-                      Basic stellar.toml with essential fields
-                    </CardDescription>
+                    <CardDescription>Basic stellar.toml with essential fields</CardDescription>
                   </CardHeader>
                 </Card>
 
-                <Card className="cursor-pointer hover:border-primary" onClick={() => handleLoadTemplate('anchor')}>
+                <Card
+                  className="cursor-pointer hover:border-primary"
+                  onClick={() => handleLoadTemplate('anchor')}
+                >
                   <CardHeader>
                     <CardTitle className="text-lg">Anchor Service</CardTitle>
-                    <CardDescription>
-                      Complete setup for SEP-24/31 anchor services
-                    </CardDescription>
+                    <CardDescription>Complete setup for SEP-24/31 anchor services</CardDescription>
                   </CardHeader>
                 </Card>
 
-                <Card className="cursor-pointer hover:border-primary" onClick={() => handleLoadTemplate('issuer')}>
+                <Card
+                  className="cursor-pointer hover:border-primary"
+                  onClick={() => handleLoadTemplate('issuer')}
+                >
                   <CardHeader>
                     <CardTitle className="text-lg">Asset Issuer</CardTitle>
-                    <CardDescription>
-                      Configuration for token issuers
-                    </CardDescription>
+                    <CardDescription>Configuration for token issuers</CardDescription>
                   </CardHeader>
                 </Card>
 
-                <Card className="cursor-pointer hover:border-primary" onClick={() => handleLoadTemplate('validator')}>
+                <Card
+                  className="cursor-pointer hover:border-primary"
+                  onClick={() => handleLoadTemplate('validator')}
+                >
                   <CardHeader>
                     <CardTitle className="text-lg">Validator</CardTitle>
-                    <CardDescription>
-                      Setup for Stellar network validators
-                    </CardDescription>
+                    <CardDescription>Setup for Stellar network validators</CardDescription>
                   </CardHeader>
                 </Card>
               </div>
