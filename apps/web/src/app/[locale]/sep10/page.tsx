@@ -121,6 +121,9 @@ export default function Sep10DebuggerPage() {
     token: false,
   });
 
+  // Each stage's request settles on its own schedule, so loading and errors are
+  // always updated from the latest state (functional updates), never from the
+  // render-time snapshot: one stage finishing must not reset another's flags.
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const handleFetchChallenge = async () => {
@@ -152,8 +155,8 @@ export default function Sep10DebuggerPage() {
   };
 
   const handleValidateChallenge = async () => {
-    setLoading({ ...loading, validate: true });
-    setErrors({ ...errors, validate: '' });
+    setLoading((prev) => ({ ...prev, validate: true }));
+    setErrors((prev) => ({ ...prev, validate: '' }));
 
     try {
       const result = await apiFetch<any>('/sep10/validate-challenge', {
@@ -161,17 +164,16 @@ export default function Sep10DebuggerPage() {
         body: JSON.stringify(validateForm),
       });
       setValidateResult(result);
-      
     } catch (error: any) {
-      setErrors({ ...errors, validate: error.message });
+      setErrors((prev) => ({ ...prev, validate: error.message }));
     } finally {
-      setLoading({ ...loading, validate: false });
+      setLoading((prev) => ({ ...prev, validate: false }));
     }
   };
 
   const handleSignChallenge = async () => {
-    setLoading({ ...loading, sign: true });
-    setErrors({ ...errors, sign: '' });
+    setLoading((prev) => ({ ...prev, sign: true }));
+    setErrors((prev) => ({ ...prev, sign: '' }));
 
     try {
       const result = await apiFetch<any>('/sep10/sign-challenge', {
@@ -186,17 +188,16 @@ export default function Sep10DebuggerPage() {
         signedChallengeXdr: result.signedXdr,
         domain: fetchForm.domain,
       });
-      
     } catch (error: any) {
-      setErrors({ ...errors, sign: error.message });
+      setErrors((prev) => ({ ...prev, sign: error.message }));
     } finally {
-      setLoading({ ...loading, sign: false });
+      setLoading((prev) => ({ ...prev, sign: false }));
     }
   };
 
   const handleTokenExchange = async () => {
-    setLoading({ ...loading, token: true });
-    setErrors({ ...errors, token: '' });
+    setLoading((prev) => ({ ...prev, token: true }));
+    setErrors((prev) => ({ ...prev, token: '' }));
 
     try {
       const result = await apiFetch<any>('/sep10/exchange-token', {
@@ -204,11 +205,10 @@ export default function Sep10DebuggerPage() {
         body: JSON.stringify(tokenForm),
       });
       setTokenResult(result);
-      
     } catch (error: any) {
-      setErrors({ ...errors, token: error.message });
+      setErrors((prev) => ({ ...prev, token: error.message }));
     } finally {
-      setLoading({ ...loading, token: false });
+      setLoading((prev) => ({ ...prev, token: false }));
     }
   };
 
@@ -243,14 +243,16 @@ export default function Sep10DebuggerPage() {
       <div className="text-center space-y-4">
         <h1 className="text-3xl font-bold">SEP-10 Web Authentication Debugger</h1>
         <p className="text-muted-foreground max-w-2xl mx-auto">
-          Debug SEP-10 challenge transactions, validate signatures, and test token exchange flows without exposing secrets.
+          Debug SEP-10 challenge transactions, validate signatures, and test token exchange flows
+          without exposing secrets.
         </p>
       </div>
 
       <Alert>
         <Shield className="h-4 w-4" />
         <AlertDescription>
-          This tool never stores or logs secret keys. All sensitive data is redacted from responses for security.
+          This tool never stores or logs secret keys. All sensitive data is redacted from responses
+          for security.
         </AlertDescription>
       </Alert>
 
@@ -294,7 +296,7 @@ export default function Sep10DebuggerPage() {
                     onChange={(e) => setFetchForm({ ...fetchForm, domain: e.target.value })}
                   />
                 </div>
-                
+
                 <div>
                   <Label htmlFor="account">Client Account</Label>
                   <Input
@@ -311,7 +313,12 @@ export default function Sep10DebuggerPage() {
                     id="network"
                     className="w-full p-2 border rounded"
                     value={fetchForm.network}
-                    onChange={(e) => setFetchForm({ ...fetchForm, network: e.target.value as 'testnet' | 'mainnet' })}
+                    onChange={(e) =>
+                      setFetchForm({
+                        ...fetchForm,
+                        network: e.target.value as 'testnet' | 'mainnet',
+                      })
+                    }
                   >
                     <option value="testnet">Testnet</option>
                     <option value="mainnet">Mainnet</option>
@@ -338,8 +345,8 @@ export default function Sep10DebuggerPage() {
                   />
                 </div>
 
-                <Button 
-                  onClick={handleFetchChallenge} 
+                <Button
+                  onClick={handleFetchChallenge}
                   disabled={loading.fetch || !fetchForm.domain || !fetchForm.account}
                   className="w-full"
                 >
@@ -362,16 +369,33 @@ export default function Sep10DebuggerPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <div><strong>Hash:</strong> {fetchResult.challenge?.hash}</div>
-                    <div><strong>Source Account:</strong> {fetchResult.challenge?.sourceAccount}</div>
-                    <div><strong>Sequence:</strong> {fetchResult.challenge?.sequenceNumber}</div>
-                    <div><strong>Fee:</strong> {fetchResult.challenge?.fee}</div>
+                    <div>
+                      <strong>Hash:</strong> {fetchResult.challenge?.hash}
+                    </div>
+                    <div>
+                      <strong>Source Account:</strong> {fetchResult.challenge?.sourceAccount}
+                    </div>
+                    <div>
+                      <strong>Sequence:</strong> {fetchResult.challenge?.sequenceNumber}
+                    </div>
+                    <div>
+                      <strong>Fee:</strong> {fetchResult.challenge?.fee}
+                    </div>
                     {fetchResult.challenge?.timeBounds && (
                       <div>
-                        <strong>Time Bounds:</strong> {new Date(parseInt(fetchResult.challenge.timeBounds.minTime) * 1000).toISOString()} - {new Date(parseInt(fetchResult.challenge.timeBounds.maxTime) * 1000).toISOString()}
+                        <strong>Time Bounds:</strong>{' '}
+                        {new Date(
+                          parseInt(fetchResult.challenge.timeBounds.minTime) * 1000,
+                        ).toISOString()}{' '}
+                        -{' '}
+                        {new Date(
+                          parseInt(fetchResult.challenge.timeBounds.maxTime) * 1000,
+                        ).toISOString()}
                       </div>
                     )}
-                    <div><strong>Operations:</strong> {fetchResult.challenge?.operations.length}</div>
+                    <div>
+                      <strong>Operations:</strong> {fetchResult.challenge?.operations.length}
+                    </div>
                   </div>
 
                   {fetchResult.validationChecks && (
@@ -385,9 +409,17 @@ export default function Sep10DebuggerPage() {
                     <div>
                       <h4 className="font-medium mb-2">HTTP Diagnostics</h4>
                       <div className="text-sm space-y-1">
-                        <div><strong>Request:</strong> {fetchResult.httpDiagnostics.request.method} {fetchResult.httpDiagnostics.request.url}</div>
-                        <div><strong>Response:</strong> {fetchResult.httpDiagnostics.response.status} {fetchResult.httpDiagnostics.response.statusText}</div>
-                        <div><strong>Timing:</strong> {fetchResult.httpDiagnostics.response.timing}ms</div>
+                        <div>
+                          <strong>Request:</strong> {fetchResult.httpDiagnostics.request.method}{' '}
+                          {fetchResult.httpDiagnostics.request.url}
+                        </div>
+                        <div>
+                          <strong>Response:</strong> {fetchResult.httpDiagnostics.response.status}{' '}
+                          {fetchResult.httpDiagnostics.response.statusText}
+                        </div>
+                        <div>
+                          <strong>Timing:</strong> {fetchResult.httpDiagnostics.response.timing}ms
+                        </div>
                       </div>
                     </div>
                   )}
@@ -403,9 +435,7 @@ export default function Sep10DebuggerPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Validate Challenge</CardTitle>
-                <CardDescription>
-                  Validate a challenge against SEP-10 rules
-                </CardDescription>
+                <CardDescription>Validate a challenge against SEP-10 rules</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -414,7 +444,9 @@ export default function Sep10DebuggerPage() {
                     id="challengeXdr"
                     placeholder="AAAAAgAAAAD..."
                     value={validateForm.challengeXdr}
-                    onChange={(e) => setValidateForm({ ...validateForm, challengeXdr: e.target.value })}
+                    onChange={(e) =>
+                      setValidateForm({ ...validateForm, challengeXdr: e.target.value })
+                    }
                     rows={3}
                   />
                 </div>
@@ -426,22 +458,26 @@ export default function Sep10DebuggerPage() {
                       id="serverAccountId"
                       placeholder="GXXXXXXX..."
                       value={validateForm.serverAccountId}
-                      onChange={(e) => setValidateForm({ ...validateForm, serverAccountId: e.target.value })}
+                      onChange={(e) =>
+                        setValidateForm({ ...validateForm, serverAccountId: e.target.value })
+                      }
                     />
                   </div>
-                  
+
                   <div>
                     <Label htmlFor="clientAccountId">Client Account</Label>
                     <Input
                       id="clientAccountId"
                       placeholder="GXXXXXXX..."
                       value={validateForm.clientAccountId}
-                      onChange={(e) => setValidateForm({ ...validateForm, clientAccountId: e.target.value })}
+                      onChange={(e) =>
+                        setValidateForm({ ...validateForm, clientAccountId: e.target.value })
+                      }
                     />
                   </div>
                 </div>
 
-                <Button 
+                <Button
                   onClick={handleValidateChallenge}
                   disabled={loading.validate || !validateForm.challengeXdr}
                   className="w-full"
@@ -511,7 +547,9 @@ export default function Sep10DebuggerPage() {
                     type="password"
                     placeholder="SXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
                     value={signForm.clientDomainKeypair}
-                    onChange={(e) => setSignForm({ ...signForm, clientDomainKeypair: e.target.value })}
+                    onChange={(e) =>
+                      setSignForm({ ...signForm, clientDomainKeypair: e.target.value })
+                    }
                   />
                 </div>
 
@@ -522,7 +560,7 @@ export default function Sep10DebuggerPage() {
                   </AlertDescription>
                 </Alert>
 
-                <Button 
+                <Button
                   onClick={handleSignChallenge}
                   disabled={loading.sign || !signForm.challengeXdr || !signForm.clientKeypair}
                   className="w-full"
@@ -547,7 +585,7 @@ export default function Sep10DebuggerPage() {
                 <CardContent className="space-y-4">
                   <div>
                     <Label>Signed Transaction XDR</Label>
-                    <Textarea 
+                    <Textarea
                       value={signResult.signedXdr || ''}
                       readOnly
                       rows={3}
@@ -560,7 +598,9 @@ export default function Sep10DebuggerPage() {
                     <div className="space-y-2">
                       {signResult.signatures?.map((sig, index) => (
                         <div key={index} className="p-2 border rounded text-sm">
-                          <div><strong>Key Hint:</strong> {sig.publicKey}</div>
+                          <div>
+                            <strong>Key Hint:</strong> {sig.publicKey}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -584,9 +624,7 @@ export default function Sep10DebuggerPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Exchange Token</CardTitle>
-                <CardDescription>
-                  Exchange signed challenge for JWT token
-                </CardDescription>
+                <CardDescription>Exchange signed challenge for JWT token</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -595,7 +633,9 @@ export default function Sep10DebuggerPage() {
                     id="signedChallengeXdr"
                     placeholder="AAAAAgAAAAD..."
                     value={tokenForm.signedChallengeXdr}
-                    onChange={(e) => setTokenForm({ ...tokenForm, signedChallengeXdr: e.target.value })}
+                    onChange={(e) =>
+                      setTokenForm({ ...tokenForm, signedChallengeXdr: e.target.value })
+                    }
                     rows={3}
                   />
                 </div>
@@ -610,7 +650,7 @@ export default function Sep10DebuggerPage() {
                   />
                 </div>
 
-                <Button 
+                <Button
                   onClick={handleTokenExchange}
                   disabled={loading.token || !tokenForm.signedChallengeXdr || !tokenForm.domain}
                   className="w-full"
@@ -646,8 +686,13 @@ export default function Sep10DebuggerPage() {
                     <div>
                       <Label>HTTP Response</Label>
                       <div className="text-sm space-y-1">
-                        <div><strong>Status:</strong> {tokenResult.httpDiagnostics.response.status} {tokenResult.httpDiagnostics.response.statusText}</div>
-                        <div><strong>Timing:</strong> {tokenResult.httpDiagnostics.response.timing}ms</div>
+                        <div>
+                          <strong>Status:</strong> {tokenResult.httpDiagnostics.response.status}{' '}
+                          {tokenResult.httpDiagnostics.response.statusText}
+                        </div>
+                        <div>
+                          <strong>Timing:</strong> {tokenResult.httpDiagnostics.response.timing}ms
+                        </div>
                       </div>
                     </div>
                   )}

@@ -22,7 +22,7 @@
     "smoke:playground": "node scripts/check-playground-hosts.mjs",
     "smoke:routes": "node scripts/smoke-web-routes.mjs",
     "seed": "docker compose -f docker-compose.dev.yml exec -T api sh -c \"npx ts-node scripts/seed.ts\"",
-    "sbom": "cyclonedx-bom -o dist/sbom/cyclonedx.json",
+    "sbom": "node scripts/generate-sbom.mjs --output dist/sbom/cyclonedx.json",
     "review:deps": "node scripts/check-dependency-review.mjs"
   },
   "devDependencies": {

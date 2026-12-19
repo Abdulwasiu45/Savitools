@@ -23,6 +23,16 @@ const WEB_DIR = resolve(ROOT_DIR, 'apps', 'web');
 const NEXT_DIR = resolve(WEB_DIR, '.next');
 
 const DEFAULT_TIMEOUT_MS = 25_000;
+
+/**
+ * Redirects the smoke run accepts (#777): requested route -> canonical path.
+ * Every other redirect fails the route, so a localized route that lands on the
+ * English page or an unrelated one is reported instead of passing on the
+ * destination's HTTP 200. No smoke route redirects today; add an entry only
+ * for an intentional canonical redirect.
+ */
+export const ALLOWED_REDIRECTS = Object.freeze({});
+
 const POLL_INTERVAL_MS = 250;
 
 /** Upper bound for --timeout-ms: one hour is far beyond any real smoke run. */
@@ -208,6 +218,19 @@ async function smokeRoute(baseUrl, route, deadline) {
     const durationMs = Date.now() - start;
     const text = await res.text();
     const sizeBytes = Buffer.byteLength(text, 'utf8');
+
+    // `fetch` followed any redirects; judge the page we actually landed on.
+    const finalPath = new URL(res.url).pathname;
+    if (res.redirected && finalPath !== route && allowedRedirects[route] !== finalPath) {
+      return {
+        route,
+        status: res.status,
+        durationMs,
+        sizeBytes,
+        passed: false,
+        error: `Unexpected redirect from ${route} to ${finalPath}`,
+      };
+    }
 
     if (res.status !== 200) {
       return {

@@ -15,6 +15,11 @@ import {
   type PlaygroundProvider,
   type PlaygroundProxyResult,
 } from '@/lib/api';
+import {
+  formatPlaygroundCopy,
+  resolvePlaygroundCopy,
+  type PlaygroundCopy,
+} from '@/lib/playground-copy';
 
 interface Endpoint {
   method: string;
@@ -43,7 +48,13 @@ interface HistoryEntry {
   endpoint: Endpoint;
 }
 
-export function PlaygroundTool() {
+interface PlaygroundToolProps {
+  /** Locale copy for navigation and status text (#781); English when omitted. */
+  copy?: Partial<PlaygroundCopy>;
+}
+
+export function PlaygroundTool({ copy: localeCopy }: PlaygroundToolProps = {}) {
+  const copy = resolvePlaygroundCopy(localeCopy);
   const [selectedProvider, setSelectedProvider] = useState<PlaygroundProvider>('fluxa');
   const [spec, setSpec] = useState<Record<string, unknown> | null>(null);
   const [specLoading, setSpecLoading] = useState(false);
@@ -241,6 +252,26 @@ export function PlaygroundTool() {
     setSelectedProvider(p);
   };
 
+  if (!spec && specLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <p className="text-sm text-muted-foreground">{copy.loadingSpec}</p>
+      </div>
+    );
+  }
+
+  if (specError && !spec) {
+    return (
+      <ToolEmptyState
+        message={formatPlaygroundCopy(copy.loadFailed, {
+          provider: selectedProvider === 'fluxa' ? 'Fluxa' : 'CrowdPay',
+          error: specError,
+        })}
+        exampleLabel={copy.retry}
+        onExample={() => void loadSpec(selectedProvider)}
+      />
+    );
+  }
   const providerLabel = selectedProvider === 'fluxa' ? 'Fluxa' : 'CrowdPay';
 
   // The provider switch and key manager stay mounted while a spec is pending or
@@ -313,9 +344,7 @@ export function PlaygroundTool() {
               </>
             ) : (
               <div className="flex items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 py-16">
-                <p className="text-sm text-muted-foreground">
-                  Select an endpoint from the sidebar to get started
-                </p>
+                <p className="text-sm text-muted-foreground">{copy.selectEndpoint}</p>
               </div>
             )}
           </div>
